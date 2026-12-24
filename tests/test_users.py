@@ -1,0 +1,109 @@
+import pytest
+from rest_framework.test import APIClient
+
+
+PASSWORD = "Str0ng-Pass-9421"  # совпадает с conftest.py
+pytestmark = pytest.mark.django_db
+
+
+def test_register(api):
+    response = api.post(
+        "/users/",
+        {"email": "new@example.test", "password": PASSWORD, "first_name": "Ann"},
+        format="json",
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["email"] == "new@example.test"
+    assert "password" not in body
+
+
+def test_register_rejects_duplicate_and_weak_password(api, member):
+    duplicate = api.post(
+        "/users/", {"email": member.email, "password": PASSWORD}, format="json"
+    )
+    assert duplicate.status_code == 400
+    weak = api.post(
+        "/users/", {"email": "weak@example.test", "password": "12345678"}, format="json"
+    )
+    assert weak.status_code == 400
+
+
+def test_register_cannot_make_staff(api):
+    response = api.post(
+        "/users/",
+        {"email": "boss@example.test", "password": PASSWORD, "is_staff": True},
+        format="json",
+    )
+    assert response.status_code == 201
+    from django.contrib.auth import get_user_model
+
+    assert not get_user_model().objects.get(email="boss@example.test").is_staff
+
+
+def test_token_and_refresh(api, member):
+    response = api.post(
+        "/users/token/", {"email": member.email, "password": PASSWORD}, format="json"
+    )
+    assert response.status_code == 200
+    tokens = response.json()
+    assert {"access", "refresh"} <= tokens.keys()
+    refreshed = api.post(
+        "/users/token/refresh/", {"refresh": tokens["refresh"]}, format="json"
+    )
+    assert refreshed.status_code == 200
+    assert "access" in refreshed.json()
+
+
+def test_token_rejects_wrong_password(api, member):
+    response = api.post(
+        "/users/token/", {"email": member.email, "password": "wrong"}, format="json"
+    )
+    assert response.status_code == 401
+
+
+def test_me_requires_token(api):
+    assert api.get("/users/me/").status_code == 401
+
+
+def test_authorize_header_is_used_not_authorization(login, member):
+    client = login(member)
+    assert client.get("/users/me/").json()["email"] == member.email
+    token = client._credentials["HTTP_AUTHORIZE"]
+    wrong_header = APIClient()
+    wrong_header.credentials(HTTP_AUTHORIZATION=token)
+    assert wrong_header.get("/users/me/").status_code == 401
+
+
+def test_update_profile(login, member):
+    client = login(member)
+    response = client.patch(
+        "/users/me/", {"first_name": "Bob", "is_staff": True}, format="json"
+    )
+    assert response.status_code == 200
+    assert response.json()["first_name"] == "Bob"
+    assert response.json()["is_staff"] is False
+    put = client.put(
+        "/users/me/",
+        {"email": member.email, "first_name": "Rob", "last_name": "Ray"},
+        format="json",
+    )
+    assert put.status_code == 200
+    assert put.json()["last_name"] == "Ray"
+
+
+def test_change_password(login, api, member):
+    new_password = "An0ther-Pass-7788"
+    client = login(member)
+    assert (
+        client.patch("/users/me/", {"password": new_password}, format="json").status_code
+        == 200
+    )
+    old = api.post(
+        "/users/token/", {"email": member.email, "password": PASSWORD}, format="json"
+    )
+    assert old.status_code == 401
+    new = api.post(
+        "/users/token/", {"email": member.email, "password": new_password}, format="json"
+    )
+    assert new.status_code == 200

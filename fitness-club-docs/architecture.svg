@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Fitness Club Membership Service architecture</title>
+  <desc id="desc">Django REST API connects plans, members, memberships, Stripe payments, Telegram notifications, PostgreSQL and Redis through Celery.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#182b3c"/></linearGradient>
+    <linearGradient id="accent" x2="1"><stop stop-color="#48d8a0"/><stop offset="1" stop-color="#20a7c8"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#06101a" flood-opacity=".35"/></filter>
+    <style>.h{font:700 25px system-ui,-apple-system,sans-serif;fill:#f5f8fb}.sub{font:400 14px system-ui,-apple-system,sans-serif;fill:#a9bdc9}.card{fill:#203647;stroke:#365368;stroke-width:1.5}.ct{font:650 18px system-ui,-apple-system,sans-serif;fill:#f5f8fb}.small{font:400 13px system-ui,-apple-system,sans-serif;fill:#b7c8d1}.line{stroke:url(#accent);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}</style>
+  </defs>
+  <rect width="1200" height="470" rx="24" fill="url(#bg)"/>
+  <text x="48" y="58" class="h">Fitness Club Membership Service</text>
+  <text x="48" y="84" class="sub">Django REST API · подписки · платежи · уведомления</text>
+  <rect x="48" y="125" width="210" height="90" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="72" y="164" class="ct">Plans API</text><text x="72" y="190" class="small">Тарифы и уровни BASIC →</text>
+  <rect x="48" y="250" width="210" height="90" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="72" y="289" class="ct">Members</text><text x="72" y="315" class="small">Профили и аккаунты →</text>
+  <path d="M258 170H330 M258 295H330 M330 170V295 M330 232H390" class="line"/>
+  <rect x="390" y="177" width="270" height="112" rx="18" fill="#244355" stroke="#4dd6ad" stroke-width="2" filter="url(#shadow)"/>
+  <text x="420" y="218" class="ct">Memberships API</text><text x="420" y="246" class="small">Покупка · заморозка · продление</text><text x="420" y="268" class="small">резюме · отмена · повышение</text>
+  <path d="M660 233H730 M730 158V312 M730 158H785 M730 312H785" class="line"/>
+  <rect x="785" y="117" width="195" height="82" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="810" y="153" class="ct">Stripe</text><text x="810" y="178" class="small">Checkout sessions</text>
+  <rect x="785" y="271" width="195" height="82" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="810" y="307" class="ct">Telegram</text><text x="810" y="332" class="small">Уведомления через Celery</text>
+  <rect x="1010" y="117" width="150" height="82" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="1033" y="153" class="ct">PostgreSQL</text><text x="1033" y="178" class="small">Хранение данных</text>
+  <rect x="1010" y="271" width="150" height="82" rx="16" class="card" filter="url(#shadow)"/>
+  <text x="1045" y="307" class="ct">Redis</text><text x="1032" y="332" class="small">Очередь задач</text>
+  <path d="M980 158H1010 M980 312H1010" class="line"/>
+  <rect x="48" y="390" width="1112" height="42" rx="12" fill="#193647"/>
+  <text x="72" y="417" class="small">Документация API: /docs/  ·  OpenAPI-схема: /schema/  ·  Web: Django REST Framework</text>
+</svg>
