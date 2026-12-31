@@ -5,5 +5,5 @@ class UsersConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "users"
 
-    def ready(self):
-        from . import schema  # noqa: F401  (описание заголовка Authorize для Swagger)
+    def ready(self) -> None:
+        from users import schema  # noqa: F401  (заголовок Authorize для Swagger)

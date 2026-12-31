@@ -1,64 +1,67 @@
-from django.contrib.auth import get_user_model, password_validation
+from typing import Any
+
+from django.contrib.auth import password_validation
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
-User = get_user_model()
+from users.models import User
+
+
+def email_field() -> serializers.EmailField:
+    """Email, уникальный без учёта регистра."""
+    return serializers.EmailField(
+        validators=[UniqueValidator(queryset=User.objects.all(), lookup="iexact")]
+    )
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(
-        write_only=True, style={"input_type": "password"}
-    )
+    email = email_field()
+    password = serializers.CharField(write_only=True, style={"input_type": "password"})
 
     class Meta:
         model = User
         fields = ["id", "email", "first_name", "last_name", "password"]
         read_only_fields = ["id"]
 
-    def validate_password(self, value):
+    def validate_email(self, value: str) -> str:
+        return value.lower()
+
+    def validate_password(self, value: str) -> str:
         password_validation.validate_password(value)
         return value
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> User:
         return User.objects.create_user(**validated_data)
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(
-        write_only=True, required=False, style={"input_type": "password"}
-    )
+    """Профиль. Пароль здесь не меняется: для этого есть /users/me/password/."""
+
+    email = email_field()
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "is_staff", "password"]
+        fields = ["id", "email", "first_name", "last_name", "is_staff"]
         read_only_fields = ["id", "is_staff"]
 
-    def validate_password(self, value):
-        password_validation.validate_password(value, self.instance)
-        return value
-
-    def update(self, instance, validated_data):
-        password = validated_data.pop("password", None)
-        instance = super().update(instance, validated_data)
-        if password:
-            instance.set_password(password)
-            instance.save(update_fields=["password"])
-        return instance
+    def validate_email(self, value: str) -> str:
+        return value.lower()
 
 
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True)
 
-    def validate_old_password(self, value):
+    def validate_old_password(self, value: str) -> str:
         if not self.context["request"].user.check_password(value):
             raise serializers.ValidationError("Wrong password.")
         return value
 
-    def validate_new_password(self, value):
+    def validate_new_password(self, value: str) -> str:
         password_validation.validate_password(value, self.context["request"].user)
         return value
 
@@ -66,9 +69,9 @@ class ChangePasswordSerializer(serializers.Serializer):
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
-    def save(self):
+    def save(self) -> None:
         user = User.objects.filter(
-            email=self.validated_data["email"], is_active=True
+            email__iexact=self.validated_data["email"], is_active=True
         ).first()
         if user:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
@@ -87,7 +90,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     token = serializers.CharField()
     new_password = serializers.CharField(write_only=True)
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         try:
             user = User.objects.get(pk=urlsafe_base64_decode(attrs["uid"]).decode())
         except (User.DoesNotExist, ValueError, TypeError, OverflowError):
@@ -98,7 +101,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         attrs["user"] = user
         return attrs
 
-    def save(self):
+    def save(self) -> None:
         user = self.validated_data["user"]
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
