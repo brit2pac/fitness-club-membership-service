@@ -6,15 +6,16 @@ from rest_framework.decorators import (
     permission_classes,
 )
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 
-from .models import Payment
+from payments.models import Payment
 
 
 @api_view(["GET"])
 @authentication_classes([])
 @permission_classes([AllowAny])  # переход из Stripe приходит без JWT
-def success(request):
+def success(request: Request) -> Response:
     session_id = request.query_params.get("session_id", "")
     payment = (
         Payment.objects.filter(session_id=session_id).exclude(session_id="").first()
@@ -37,7 +38,7 @@ def success(request):
 @api_view(["GET"])
 @authentication_classes([])
 @permission_classes([AllowAny])  # переход из Stripe приходит без JWT
-def cancel(request):
+def cancel(request: Request) -> Response:
     return Response(
         {
             "detail": "Payment can be resumed using the checkout URL while the session remains available."

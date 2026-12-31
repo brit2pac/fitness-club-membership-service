@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import cancel, success
+from payments.views import cancel, success
 
 urlpatterns = [
     path("success/", success, name="payment-success"),
