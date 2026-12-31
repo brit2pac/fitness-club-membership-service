@@ -1,6 +1,7 @@
 import pytest
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
-
 
 PASSWORD = "Str0ng-Pass-9421"  # совпадает с conftest.py
 pytestmark = pytest.mark.django_db
@@ -36,8 +37,6 @@ def test_register_cannot_make_staff(api):
         format="json",
     )
     assert response.status_code == 201
-    from django.contrib.auth import get_user_model
-
     assert not get_user_model().objects.get(email="boss@example.test").is_staff
 
 
@@ -92,18 +91,60 @@ def test_update_profile(login, member):
     assert put.json()["last_name"] == "Ray"
 
 
-def test_change_password(login, api, member):
-    new_password = "An0ther-Pass-7788"
+def test_password_is_not_changed_through_profile(login, api, member):
     client = login(member)
-    assert (
-        client.patch("/users/me/", {"password": new_password}, format="json").status_code
-        == 200
+    response = client.patch(
+        "/users/me/", {"password": "An0ther-Pass-7788"}, format="json"
     )
-    old = api.post(
+    assert response.status_code == 200
+    assert "password" not in response.json()
+    still_old = api.post(
         "/users/token/", {"email": member.email, "password": PASSWORD}, format="json"
     )
-    assert old.status_code == 401
-    new = api.post(
-        "/users/token/", {"email": member.email, "password": new_password}, format="json"
+    assert still_old.status_code == 200
+
+
+def test_email_is_unique_ignoring_case(api, member):
+    upper = member.email.upper()
+    response = api.post(
+        "/users/", {"email": upper, "password": PASSWORD}, format="json"
     )
-    assert new.status_code == 200
+    assert response.status_code == 400
+    assert get_user_model().objects.filter(email__iexact=member.email).count() == 1
+
+
+def test_email_is_stored_in_lowercase(api):
+    response = api.post(
+        "/users/",
+        {"email": "Mixed.Case@Example.TEST", "password": PASSWORD},
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.json()["email"] == "mixed.case@example.test"
+    assert get_user_model().objects.filter(email="mixed.case@example.test").exists()
+
+
+def test_login_ignores_email_case(api, member):
+    response = api.post(
+        "/users/token/",
+        {"email": member.email.upper(), "password": PASSWORD},
+        format="json",
+    )
+    assert response.status_code == 200
+
+
+def test_profile_email_cannot_take_another_users_email_in_other_case(
+    login, member, other_member
+):
+    client = login(member)
+    response = client.patch(
+        "/users/me/", {"email": other_member.email.upper()}, format="json"
+    )
+    assert response.status_code == 400
+
+
+def test_database_rejects_case_variant_of_existing_email(member):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        get_user_model().objects.create_user(
+            email=member.email.upper(), password=PASSWORD
+        )

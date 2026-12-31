@@ -71,7 +71,7 @@ def test_plan_api(login, admin_member, plans):
     client = login(admin_member)
     response = client.get("/plans/", {"tier": "BASIC"})
     assert response.status_code == 200
-    assert len(response.json()) == 1
+    assert len(response.json()["results"]) == 1
     assert client.get(f"/plans/{plans[0].pk}/").status_code == 200
     response = client.post(
         "/plans/",

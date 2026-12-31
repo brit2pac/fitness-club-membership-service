@@ -13,10 +13,10 @@ def test_anonymous_is_rejected(api, membership):
 
 
 def test_user_sees_only_own_memberships(login, member, other_member, membership):
-    own = login(member).get("/memberships/").json()
+    own = login(member).get("/memberships/").json()["results"]
     assert [item["id"] for item in own] == [membership.pk]
     other = login(other_member)
-    assert other.get("/memberships/").json() == []
+    assert other.get("/memberships/").json()["results"] == []
     assert other.get(f"/memberships/{membership.pk}/").status_code == 404
 
 
@@ -24,12 +24,12 @@ def test_member_id_filter_is_admin_only(login, admin_member, other_member, membe
     user_client = login(other_member)
     # для обычного пользователя фильтр игнорируется и чужое не показывается
     response = user_client.get("/memberships/", {"member_id": membership.member_id})
-    assert response.json() == []
+    assert response.json()["results"] == []
     admin_client = login(admin_member)
     found = admin_client.get("/memberships/", {"member_id": membership.member_id})
-    assert [item["id"] for item in found.json()] == [membership.pk]
+    assert [item["id"] for item in found.json()["results"]] == [membership.pk]
     empty = admin_client.get("/memberships/", {"member_id": other_member.pk})
-    assert empty.json() == []
+    assert empty.json()["results"] == []
 
 
 def test_invalid_filters_return_400(login, member):
@@ -40,8 +40,9 @@ def test_invalid_filters_return_400(login, member):
 
 def test_auto_renew_filter(login, member, membership):
     client = login(member)
-    assert len(client.get("/memberships/", {"auto_renew": "false"}).json()) == 1
-    assert client.get("/memberships/", {"auto_renew": "true"}).json() == []
+    false_list = client.get("/memberships/", {"auto_renew": "false"}).json()
+    assert len(false_list["results"]) == 1
+    assert client.get("/memberships/", {"auto_renew": "true"}).json()["results"] == []
 
 
 def test_actions_on_foreign_membership_return_404(
@@ -74,9 +75,7 @@ def test_purchase_for_self_and_for_other(login, member, other_member, plans):
             {"member_id": other_member.pk, "plan_id": plans[0].pk},
             format="json",
         )
-        created = client.post(
-            "/memberships/", {"plan_id": plans[0].pk}, format="json"
-        )
+        created = client.post("/memberships/", {"plan_id": plans[0].pk}, format="json")
     assert forbidden.status_code == 403
     assert created.status_code == 201
     assert created.json()["member"] == member.pk
@@ -104,7 +103,9 @@ def test_plans_write_is_admin_only(login, member, admin_member, plans):
     user_client = login(member)
     assert user_client.get("/plans/").status_code == 200
     assert user_client.post("/plans/", payload, format="json").status_code == 403
-    assert login(admin_member).post("/plans/", payload, format="json").status_code == 201
+    assert (
+        login(admin_member).post("/plans/", payload, format="json").status_code == 201
+    )
 
 
 def test_manual_extension_is_admin_only(login, member, admin_member, membership):
