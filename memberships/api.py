@@ -1,15 +1,20 @@
+from collections.abc import Callable
+from typing import Any
+
 from django.contrib.auth import get_user_model
+from django.db.models import QuerySet
 from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from payments.models import Payment
 from plans.api import PlanSerializer
 from plans.models import MembershipPlan
 
-from . import services
-from .models import Membership
+from memberships import services
+from memberships.models import Membership
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -87,7 +92,7 @@ class MembershipViewSet(
         .order_by("id")
     )
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Membership]:
         qs = super().get_queryset()
         if getattr(self, "swagger_fake_view", False):
             return qs.none()
@@ -111,7 +116,7 @@ class MembershipViewSet(
                 qs = qs.filter(**{lookup: parsed.validated_data[field]})
         return qs
 
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         data = PurchaseSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         member = data.validated_data.get("member_id", request.user)
@@ -128,7 +133,9 @@ class MembershipViewSet(
             raise serializers.ValidationError(str(exc)) from exc
         return Response(self.get_serializer(item).data, status=status.HTTP_201_CREATED)
 
-    def perform_action(self, fn, *args, **kwargs):
+    def perform_action(
+        self, fn: Callable[..., Membership], *args: Any, **kwargs: Any
+    ) -> Response:
         try:
             item = fn(self.get_object(), *args, **kwargs)
         except services.BusinessError as exc:
@@ -136,7 +143,7 @@ class MembershipViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def freeze(self, request, pk=None):
+    def freeze(self, request: Request, pk: str | None = None) -> Response:
         data = FreezeSerializer(
             data={
                 "from_date": request.query_params.get("from"),
@@ -151,15 +158,15 @@ class MembershipViewSet(
         )
 
     @action(detail=True, methods=["post"])
-    def resume(self, request, pk=None):
+    def resume(self, request: Request, pk: str | None = None) -> Response:
         return self.perform_action(services.resume)
 
     @action(detail=True, methods=["post"])
-    def cancel(self, request, pk=None):
+    def cancel(self, request: Request, pk: str | None = None) -> Response:
         return self.perform_action(services.cancel)
 
     @action(detail=True, methods=["post"])
-    def upgrade(self, request, pk=None):
+    def upgrade(self, request: Request, pk: str | None = None) -> Response:
         data = serializers.PrimaryKeyRelatedField(queryset=MembershipPlan.objects.all())
         try:
             plan = data.run_validation(request.query_params.get("plan_id"))
@@ -167,12 +174,12 @@ class MembershipViewSet(
             raise serializers.ValidationError({"plan_id": exc.detail}) from exc
         return self.perform_action(services.upgrade, plan, request=request)
 
-    @action(
-        detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser]
-    )
-    def extend(self, request, pk=None):
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
+    def extend(self, request: Request, pk: str | None = None) -> Response:
         """Ручное продление администратором: ``?days=N``."""
-        field = serializers.IntegerField(min_value=1, max_value=services.MAX_EXTEND_DAYS)
+        field = serializers.IntegerField(
+            min_value=1, max_value=services.MAX_EXTEND_DAYS
+        )
         try:
             days = field.run_validation(request.query_params.get("days"))
         except serializers.ValidationError as exc:

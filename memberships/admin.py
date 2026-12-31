@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
-from . import services
-from .models import Membership
+from memberships import services
+from memberships.models import Membership
 
 
 def extend_action(days):

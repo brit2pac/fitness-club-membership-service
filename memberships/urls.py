@@ -1,6 +1,6 @@
 from rest_framework.routers import DefaultRouter
 
-from .api import MembershipViewSet
+from memberships.api import MembershipViewSet
 
 router = DefaultRouter()
 router.register("", MembershipViewSet, basename="membership")

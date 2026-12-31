@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MembershipPlan
+from plans.models import MembershipPlan
 
 
 @admin.register(MembershipPlan)
